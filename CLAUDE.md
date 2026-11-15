@@ -27,8 +27,11 @@ ccvi-skills/
     skills/repos/SKILL.md
     skills/autoprompt/SKILL.md
     skills/autoprompt/scripts/autoprompt.py - autoprompt fast-path script
+    skills/gemini/SKILL.md
+    skills/gemini/scripts/gemini.py   - gemini fast-path script
   test/test_modes.py                 - golden harness; dev-only, never packaged
   test/test_autoprompt.py            - autoprompt script tests; dev-only, never packaged
+  test/test_gemini.py                - gemini script tests; dev-only, never packaged
   build.py                           - stamp + README + manifest + zip + --check
   manifest.json                      - built artifact: signatures contract for hosts
   doc/                               - plans live here; doc/archive/ for finished ones

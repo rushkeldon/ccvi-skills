@@ -69,7 +69,8 @@ STAMPS = [
   (p("plugin", "skills", "autoprompt", "SKILL.md"),
    re.compile(r"/autoprompt · v\d+\.\d+\.\d+"), "/autoprompt · v{v}"),
   (p("plugin", "skills", "aio", "SKILL.md"),
-   re.compile(r"/aio · v\d+\.\d+\.\d+"), "/aio · v{v}"),
+   re.compile(r"/aio · v\d+\.\d+\.\d+"), "/aio · v{v}"),  (p("plugin", "skills", "gemini", "SKILL.md"),
+   re.compile(r"/gemini · v\d+\.\d+\.\d+"), "/gemini · v{v}"),
 ]
 
 README = p("README.md")
@@ -241,6 +242,15 @@ MANIFEST_SKILLS = [
       {"name": "html archive", "params": [_param("name", True, "freeform")]},
       {"name": "html toast", "params": [_param("name", True, "freeform"),
                                         _param("scope", False, "freeform")]},
+    ],
+  },  {
+    "name": "gemini",
+    "invocation": "/gemini [verb] [args]",
+    "verbs": [
+      {"name": "search", "params": [_param("query", True, "freeform")]},
+      {"name": "read", "params": [_param("urls", True, "freeform"),
+                                  _param("question", False, "freeform")]},
+      {"name": "configure", "params": [_param("force", False, "flag")]},
     ],
   },
 ]

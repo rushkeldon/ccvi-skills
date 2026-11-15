@@ -1,6 +1,6 @@
 {
   "name": "ccvi-skills",
-  "version": "0.0.46",
+  "version": "0.0.47",
   "skills": [
     {
       "name": "modes",
@@ -711,6 +711,47 @@
               "name": "scope",
               "required": false,
               "kind": "freeform"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gemini",
+      "invocation": "/gemini [verb] [args]",
+      "verbs": [
+        {
+          "name": "search",
+          "params": [
+            {
+              "name": "query",
+              "required": true,
+              "kind": "freeform"
+            }
+          ]
+        },
+        {
+          "name": "read",
+          "params": [
+            {
+              "name": "urls",
+              "required": true,
+              "kind": "freeform"
+            },
+            {
+              "name": "question",
+              "required": false,
+              "kind": "freeform"
+            }
+          ]
+        },
+        {
+          "name": "configure",
+          "params": [
+            {
+              "name": "force",
+              "required": false,
+              "kind": "flag"
             }
           ]
         }
