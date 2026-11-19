@@ -529,8 +529,9 @@ def main():
           "handed to another session is verified by that session's isDone" in modes_mod.LAW["agent-loop"], "")
     check("aloop/session-verdict-no-worker", "(a worker's self-report" not in modes_mod.LAW["agent-loop"], "")
 
-    # 25. The air gap (2026-11-12): on a CCVI host a machine-origin send never folds into a running
-    # turn, so an orchestrator that chains units starves its own queue. Pinned in both copies.
+    # 25. The air gap (2026-11-12; host behaviour revised 2026-11-19): queued messages reach the
+    # model only at a tool-result boundary, so an orchestrator that chains units inside one long
+    # call starves its own queue. Pinned in both copies.
     check("aloop/air-gap-script", "• LAND BETWEEN UNITS — a host delivers queued messages" in modes_mod.LAW["agent-loop"], "")
     check("aloop/air-gap-md", "• LAND BETWEEN UNITS — a host delivers queued messages"
           in extract_law_block(open(SKILL_MD, encoding="utf-8").read(), "agent-loop"), "")

@@ -313,10 +313,15 @@ instead. **Repetition and derivation are substitutes** — the block was dense b
 repetition was doing all the work of making it stick, and the encode step buys that back more
 cheaply, which is what makes the shorter block viable rather than merely shorter.
 
-- **Why the air gap:** on CCVI, machine-origin sends (autoprompt drops, wakeups, nudges) never
-  fold into a running turn (the `ccvc` fence in the sidecar's `subprocess.ts`); they wait for a
-  turn end, one per end. A human message queued behind one waits too. The law's land-between-units
-  bullet is the only seam the orchestrator can offer; nothing inside a turn drains that queue.
+- **Why the air gap:** on CCVI (0.4.224 and later), machine-origin sends (autoprompt drops,
+  wakeup briefs, nudges) and typed prompts alike fold into a running turn and land at the next
+  tool-result boundary. Nothing is parked to turn end any more, and no human message waits behind
+  a machine one (Keldon, 2026-11-18: "all incoming prompts are originated by me"). The seam is
+  still a tool-result boundary, though: a turn sitting in one long tool call, or on a pending
+  AskUserQuestion, holds the queue shut until that call returns, and a registered slash command
+  typed mid-turn is held by the CLI until the turn ends (the sidecar folds skill-type ones as plain
+  words; builtins such as `/compact` still wait). So the law's land-between-units bullet keeps its
+  reason: short units and frequent landings are what let the queue drain.
 - **Wake sources:** never cron for the heartbeat. Scheduled cloud agents and new-instance
   spawners are NOT wake sources — they spawn fresh sessions with fresh context, defeating the
   same-session point of the loop. The heartbeat is an in-session wakeup armed behind in-flight
@@ -716,7 +721,7 @@ Do not surface this branch unless a tool actually got denied — the happy path 
 When the user asks for the cheat sheet (any natural-language phrasing — "show me the modes", "what modes are available?", "modes cheat sheet"), reply with this exact text — preserve the structure, bullets, and order. No paraphrasing, no preamble, no closing remarks:
 
 ```text
-Modes · v0.0.47:
+Modes · v0.0.48:
 • plan [dir] — new *.plan.md created in [dir] (default ./); edit/copy/move any existing .md anywhere; md-delete & non-md writes blocked; mutex with agent
 • agent — full agency; mutex with plan
 • agent-loop [pct] [timerDuration=N] [subagents=peer|economy[,optional]] — autonomous keep-moving loop; hand-off at pct% context (20-99); wakeup every N min (20-60, default 20); clears all modes on entry; mutex with plan/agent
