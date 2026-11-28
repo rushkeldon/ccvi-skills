@@ -24,7 +24,7 @@ todos:
     status: completed
   - id: bbpi
     content: "Run BBPI: bump plugin.json to the next version, build, --check, all four test harnesses, commit by explicit paths, push, install, then one live find and one live status through the installed copy"
-    status: in_progress
+    status: completed
 isProject: false
 ---
 
