@@ -1,6 +1,6 @@
 {
   "name": "ccvi-skills",
-  "description": "The CCVI family's skill suite - modes, plans, seedprompt, cleancode, repos, aio, autoprompt, and gemini as one tightly-coupled Claude Code plugin.",
+  "description": "The CCVI family's skill suite - modes, plans, seedprompt, cleancode, repos, aio, autoprompt, gemini, and findAnyFile as one tightly-coupled Claude Code plugin.",
   "owner": {
     "name": "Keldon Rush"
   },
@@ -8,7 +8,7 @@
     {
       "name": "ccvi-skills",
       "source": "./plugin",
-      "description": "The skills for the CCVI family (Claude Code via IDE), as one plugin: persistent response modes via /modes [verb], plan lifecycle verbs via /plans [verb], session hand-off seeds via /seedprompt [verb], code consolidation via /cleancode [noun] [verb], local-forge PR polishing via /repos [verb], the aio workspace via /aio [noun] [verb], cross-project prompts via /autoprompt [verb], and Google-grounded web search via /gemini [verb]."
+      "description": "The skills for the CCVI family (Claude Code via IDE), as one plugin: persistent response modes via /modes [verb], plan lifecycle verbs via /plans [verb], session hand-off seeds via /seedprompt [verb], code consolidation via /cleancode [noun] [verb], local-forge PR polishing via /repos [verb], the aio workspace via /aio [noun] [verb], cross-project prompts via /autoprompt [verb], Google-grounded web search via /gemini [verb], and complete file search via /findAnyFile [verb]."
     }
   ]
 }

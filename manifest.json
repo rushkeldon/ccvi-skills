@@ -1,6 +1,6 @@
 {
   "name": "ccvi-skills",
-  "version": "0.0.48",
+  "version": "0.0.49",
   "skills": [
     {
       "name": "modes",
@@ -754,6 +754,104 @@
               "kind": "flag"
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "findAnyFile",
+      "invocation": "/findAnyFile [verb] [args]",
+      "verbs": [
+        {
+          "name": "find",
+          "params": [
+            {
+              "name": "name",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "ext",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "in",
+              "required": false,
+              "kind": "dir",
+              "default": "startup"
+            },
+            {
+              "name": "kind",
+              "required": false,
+              "kind": "freeform",
+              "default": "any"
+            },
+            {
+              "name": "path",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "isExact",
+              "required": false,
+              "kind": "flag"
+            },
+            {
+              "name": "isCaseSensitive",
+              "required": false,
+              "kind": "flag"
+            },
+            {
+              "name": "shouldIncludePackages",
+              "required": false,
+              "kind": "flag"
+            },
+            {
+              "name": "shouldIncludeInvisible",
+              "required": false,
+              "kind": "flag"
+            },
+            {
+              "name": "shouldIncludeTrash",
+              "required": false,
+              "kind": "flag"
+            },
+            {
+              "name": "depthMax",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "dateModifiedAfter",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "dateModifiedBefore",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "sizeMin",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "sizeMax",
+              "required": false,
+              "kind": "freeform"
+            },
+            {
+              "name": "limit",
+              "required": false,
+              "kind": "freeform",
+              "default": "200"
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "params": []
         }
       ]
     }

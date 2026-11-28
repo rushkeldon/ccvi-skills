@@ -151,7 +151,7 @@ When the user runs `/gemini` with no arguments (or asks what it can do), reply w
 this - no preamble, no postscript:
 
 ```text
-/gemini · v0.0.48 - grounded web search and page reading via the Gemini API:
+/gemini · v0.0.49 - grounded web search and page reading via the Gemini API:
 • search {query}           - grounded answer + sources (real URLs, one-line notes)
 • read {urls} [question]   - Gemini fetches 1-5 pages and answers from them
 • configure [force]        - verify the key and pick a live model; no key or force: Terminal key entry

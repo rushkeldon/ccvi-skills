@@ -71,6 +71,8 @@ STAMPS = [
   (p("plugin", "skills", "aio", "SKILL.md"),
    re.compile(r"/aio · v\d+\.\d+\.\d+"), "/aio · v{v}"),  (p("plugin", "skills", "gemini", "SKILL.md"),
    re.compile(r"/gemini · v\d+\.\d+\.\d+"), "/gemini · v{v}"),
+  (p("plugin", "skills", "findAnyFile", "SKILL.md"),
+   re.compile(r"/findAnyFile · v\d+\.\d+\.\d+"), "/findAnyFile · v{v}"),
 ]
 
 README = p("README.md")
@@ -251,6 +253,29 @@ MANIFEST_SKILLS = [
       {"name": "read", "params": [_param("urls", True, "freeform"),
                                   _param("question", False, "freeform")]},
       {"name": "configure", "params": [_param("force", False, "flag")]},
+    ],
+  },
+  {
+    "name": "findAnyFile",
+    "invocation": "/findAnyFile [verb] [args]",
+    "verbs": [
+      {"name": "find", "params": [_param("name", False, "freeform"),
+                                  _param("ext", False, "freeform"),
+                                  _param("in", False, "dir", "startup"),
+                                  _param("kind", False, "freeform", "any"),
+                                  _param("path", False, "freeform"),
+                                  _param("isExact", False, "flag"),
+                                  _param("isCaseSensitive", False, "flag"),
+                                  _param("shouldIncludePackages", False, "flag"),
+                                  _param("shouldIncludeInvisible", False, "flag"),
+                                  _param("shouldIncludeTrash", False, "flag"),
+                                  _param("depthMax", False, "freeform"),
+                                  _param("dateModifiedAfter", False, "freeform"),
+                                  _param("dateModifiedBefore", False, "freeform"),
+                                  _param("sizeMin", False, "freeform"),
+                                  _param("sizeMax", False, "freeform"),
+                                  _param("limit", False, "freeform", "200")]},
+      {"name": "status", "params": []},
     ],
   },
 ]
