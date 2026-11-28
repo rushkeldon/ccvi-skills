@@ -1,6 +1,6 @@
 ---
 name: gemini
-description: search•read•configure - Google-grounded web search and web-page reading through the Gemini API, via /gemini [verb]. Use whenever you need to search the web, look something up online, check a current fact, version, or release, or read a web page - WebSearch is unavailable on Bedrock-hosted sessions, and this skill replaces it. macOS only; the API key lives in the Keychain.
+description: search•read•configure - Google-grounded web search and web-page reading through the Gemini API, via /gemini [verb]. Use in any session, whenever you or the user want to search the web with Gemini, look something up online, check a current fact, version, or release, or read a web page. It is a web search in its own right, usable alongside or instead of any other search tool. macOS only; the API key lives in the Keychain.
 argument-hint: "[verb] {query | urls} [question] [force]"
 allowed-tools: Bash(python3:*)
 # Machine-readable verb schema (host-facing). The prose below remains authoritative
@@ -16,11 +16,16 @@ verbs:
 
 # gemini
 
-Web search for sessions that have none. On Bedrock-hosted sessions **WebSearch does not
-exist** (it is a server-side tool inside Anthropic's own API), so this skill asks Gemini
-instead. Gemini answers with Google Search grounding and returns its sources. One stdlib
-Python script calls the Gemini API directly over HTTPS. The key sits in the macOS Keychain
-and never enters the transcript.
+Web search through Gemini, for any session. Gemini answers with Google Search grounding
+and returns its sources. One stdlib Python script calls the Gemini API directly over HTTPS.
+The key sits in the macOS Keychain and never enters the transcript.
+
+**This is a search tool in its own right, not a fallback.** It does not depend on which
+other search tools the session has, or on where the session is hosted. Use it whenever the
+user or an agent wants a Gemini search; when another web search tool is also available,
+either is fine, and a user's `CLAUDE.md` may say which to prefer (including "always use
+Gemini"). The only requirement is a Gemini API key, which `configure` sets up. A user with
+no key who does not want one simply never uses the skill.
 
 **Gemini is a librarian sent on errands.** You write the brief, because you know the
 jargon and what a wrong answer would look like. Gemini comes back with a short answer and
@@ -151,7 +156,7 @@ When the user runs `/gemini` with no arguments (or asks what it can do), reply w
 this - no preamble, no postscript:
 
 ```text
-/gemini · v0.0.50 - grounded web search and page reading via the Gemini API:
+/gemini · v0.0.51 - grounded web search and page reading via the Gemini API:
 • search {query}           - grounded answer + sources (real URLs, one-line notes)
 • read {urls} [question]   - Gemini fetches 1-5 pages and answers from them
 • configure [force]        - verify the key and pick a live model; no key or force: Terminal key entry

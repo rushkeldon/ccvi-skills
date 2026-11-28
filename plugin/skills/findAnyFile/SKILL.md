@@ -161,7 +161,7 @@ When the user runs `/findAnyFile` with no arguments (or asks what it can do), re
 exactly this - no preamble, no postscript:
 
 ```text
-/findAnyFile · v0.0.50 - complete file search via Find Any File's searchfs:
+/findAnyFile · v0.0.51 - complete file search via Find Any File's searchfs:
 • find [name] [ext] [in] [kind] [path] [isExact] [isCaseSensitive] [shouldIncludePackages] [shouldIncludeInvisible] [shouldIncludeTrash] [depthMax] [dateModifiedAfter] [dateModifiedBefore] [sizeMin] [sizeMax] [limit] - one whole-volume search by name, filtered and capped
 • status - the app's version and path, the searchfs path, and which volumes can be searched
 
