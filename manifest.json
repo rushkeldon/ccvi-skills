@@ -1,6 +1,6 @@
 {
   "name": "ccvi-skills",
-  "version": "0.0.51",
+  "version": "0.0.52",
   "skills": [
     {
       "name": "modes",
@@ -752,6 +752,11 @@
               "name": "force",
               "required": false,
               "kind": "flag"
+            },
+            {
+              "name": "model",
+              "required": false,
+              "kind": "freeform"
             }
           ]
         }

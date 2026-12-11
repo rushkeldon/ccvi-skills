@@ -6,7 +6,9 @@ through the Gemini API (generateContent), stdlib only, macOS only.
 Usage:
   gemini.py search [--stdin] [query ...]
   gemini.py read <url> [<url> ...] [--question TEXT]      (1-5 URLs)
-  gemini.py configure [--force]
+  gemini.py configure [--force] [--model NAME] [--thinking-budget N]
+                      [--max-sources N] [--timeout N]
+  gemini.py configure --list-models
   gemini.py configure --wait
   gemini.py configure --interactive --marker PATH         (runs inside Terminal only)
 
@@ -37,6 +39,15 @@ vertexaisearch redirects that answer HEAD with 302 + Location (the real page);
 thinkingBudget 0 removes thoughtsTokenCount; one large page via url_context cost
 ~105k toolUsePromptTokenCount, hence the 5-URL cap; 503 UNAVAILABLE clears on retry;
 429 is rate, daily cap, OR zero entitlement (gemini-3.1-pro-preview on free tier).
+
+Probed 2026-12-11 (binventory key): on the free tier gemini-2.5-flash had dropped out of
+the rate-limit table entirely (every call 429), and Grounding with Google Search is "Not
+available" on the free tier for every Gemini 3+ model; only gemini-2.5-flash-lite still
+grounds for free (20 RPD). On the paid tier gemini-3.8-flash grounds fine ($0.75/$3.75
+per 1M tokens, 5,000 free searches a month), hence the defaults below.
+
+configure keeps a working model: it shows the settings, probes the CONFIGURED model, and
+only falls back to the candidate list when that probe misses. Changes are explicit flags.
 """
 
 import argparse
@@ -54,10 +65,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 DEFAULTS = {
   "keychain": {"service": "ccvi.gemini", "account": "apiKey"},
-  "model": "gemini-2.5-flash",
+  "model": "gemini-3.8-flash",
   "maxSources": 8,
   "timeoutSeconds": 60,
-  "thinkingBudget": 0,
+  "thinkingBudget": 1024,
 }
 
 READ_MAX_URLS = 5
@@ -65,7 +76,8 @@ RATE_LIMIT_URL = "https://ai.dev/rate-limit"
 SEARCH_SYSTEM = "Answer directly and concisely, at most 8 lines, no preamble. Prefer primary sources."
 READ_SYSTEM = "Answer from the given pages only. Be concise, no preamble."
 READ_DEFAULT_QUESTION = "Summarize what each page says, one short paragraph per page."
-MODEL_EXCLUDE = ("lite", "image", "tts", "live", "audio", "embedding")
+MODEL_EXCLUDE = ("image", "tts", "live", "audio", "embedding", "transcribe", "omni",
+                 "nano-banana", "robotics", "customtools")
 MODEL_PROBE_MAX = 6
 
 
@@ -124,11 +136,11 @@ def load_config():
   return cfg
 
 
-def save_model(model):
+def save_settings(changes):
   path = config_path()
   with open(path, encoding="utf-8") as fh:
     stored = json.load(fh)
-  stored["model"] = model
+  stored.update(changes)
   write_json(path, stored)
 
 
@@ -364,8 +376,11 @@ def configure_wait():
     time.sleep(min(2, max(0.05, chunk_end - now)))
 
 
-def model_probe(cfg):
-  key = require_key(cfg)
+PROBE_BODY = {"contents": [{"parts": [{"text": "Reply with the single word: ok"}]}],
+              "tools": [{"google_search": {}}]}
+
+
+def list_models(cfg, key):
   try:
     listing = http_json("GET", "{}/v1beta/models?pageSize=1000".format(api_base()), key,
                         timeout=cfg["timeoutSeconds"])
@@ -384,28 +399,88 @@ def model_probe(cfg):
       name = name[len("models/"):]
     if "generateContent" not in (m.get("supportedGenerationMethods") or []):
       continue
-    if "flash" not in name or any(x in name for x in MODEL_EXCLUDE):
+    if not name.startswith("gemini") or any(x in name for x in MODEL_EXCLUDE):
       continue
     names.append(name)
-  ordered = sorted(set(names), reverse=True)
-  if cfg["model"] in ordered:
-    ordered.remove(cfg["model"])
-    ordered.insert(0, cfg["model"])
-  body = {"contents": [{"parts": [{"text": "Reply with the single word: ok"}]}],
-          "tools": [{"google_search": {}}]}
-  for name in ordered[:MODEL_PROBE_MAX]:
-    try:
-      generate(cfg, key, body, model=name, retries=False)
-    except ProbeMiss:
-      continue
-    except Exit as e:
-      if e.code == 9:
-        raise
-      continue
-    save_model(name)
-    print("gemini: configured - model {}".format(name))
+  return sorted(set(names), reverse=True)
+
+
+def probe(cfg, key, name):
+  """One grounded call. Returns None on success, else a short reason."""
+  try:
+    generate(cfg, key, PROBE_BODY, model=name, retries=False)
+  except ProbeMiss as e:
+    return {404: "404 not found", 429: "429 no quota on this tier"}.get(e.args[0], "no answer")
+  except Exit as e:
+    if e.code == 9:
+      raise
+    return "failed: " + " ".join(e.lines)[:120]
+  return None
+
+
+def print_settings(cfg, key_present):
+  kc = cfg["keychain"]
+  print("gemini: settings ({})".format(config_path()))
+  print("  model           {}".format(cfg["model"]))
+  print("  thinkingBudget  {}".format(cfg["thinkingBudget"]))
+  print("  maxSources      {}".format(cfg["maxSources"]))
+  print("  timeoutSeconds  {}".format(cfg["timeoutSeconds"]))
+  print("  keychain        {} / {} ({})".format(kc["service"], kc["account"],
+                                               "key present" if key_present else "no key"))
+
+
+def check_and_heal(cfg):
+  """Show the settings, probe the configured model, and keep it if it answers. Only a
+  miss triggers the fallback: grounded flash candidates first, then flash-lite."""
+  key = require_key(cfg)
+  print_settings(cfg, True)
+  current = cfg["model"]
+  why = probe(cfg, key, current)
+  if why is None:
+    print("gemini: {} answers a grounded call - no change".format(current))
     return 0
-  raise Exit(6, ["gemini: no grounded flash model available on this key's tier"])
+  print("gemini: {} did not answer ({}); looking for a replacement".format(current, why))
+  names = [n for n in list_models(cfg, key) if "flash" in n and n != current]
+  ordered = [n for n in names if "lite" not in n] + [n for n in names if "lite" in n]
+  for name in ordered[:MODEL_PROBE_MAX]:
+    if probe(cfg, key, name) is None:
+      save_settings({"model": name})
+      print("gemini: configured - model {} (was {})".format(name, current))
+      return 0
+  raise Exit(6, ["gemini: no grounded flash model available on this key's tier",
+                 "limits: {}".format(RATE_LIMIT_URL)])
+
+
+def apply_changes(args, cfg):
+  changes = {}
+  for flag, field in (("thinking_budget", "thinkingBudget"), ("max_sources", "maxSources"),
+                      ("timeout", "timeoutSeconds")):
+    v = getattr(args, flag)
+    if v is not None:
+      if v < 0 or (field != "thinkingBudget" and v == 0):
+        raise Exit(2, ["gemini: --{} must be {}".format(flag.replace("_", "-"),
+                       "0 or more" if field == "thinkingBudget" else "1 or more")])
+      changes[field] = v
+  if args.model:
+    key = require_key(cfg)
+    why = probe(cfg, key, args.model)
+    if why is not None:
+      raise Exit(6, ["gemini: {} did not answer a grounded call ({}); nothing saved".format(
+        args.model, why)])
+    changes["model"] = args.model
+  save_settings(changes)
+  cfg.update(changes)
+  print_settings(cfg, read_key(cfg) is not None)
+  print("gemini: saved {}".format(", ".join(sorted(changes))))
+  return 0
+
+
+def cmd_list_models(cfg):
+  key = require_key(cfg)
+  print("gemini: live text models on this key (configured one marked *)")
+  for name in list_models(cfg, key):
+    print("{} {}".format("*" if name == cfg["model"] else " ", name))
+  return 0
 
 
 def configure_interactive(args, cfg):
@@ -431,11 +506,16 @@ def cmd_configure(args, cfg):
     if not args.marker:
       raise Exit(2, ["gemini: --interactive needs --marker"])
     return configure_interactive(args, cfg)
+  if args.list_models:
+    return cmd_list_models(cfg)
+  if any(v is not None for v in (args.model, args.thinking_budget, args.max_sources,
+                                 args.timeout)):
+    return apply_changes(args, cfg)
   if args.wait:
     configure_wait()
-    return model_probe(cfg)
+    return check_and_heal(cfg)
   if read_key(cfg) is not None and not args.force:
-    return model_probe(cfg)
+    return check_and_heal(cfg)
   token = uuid.uuid4().hex[:8]
   marker = os.path.join(ccvi_dir(), "gemini.configure.{}.done".format(token))
   write_json(pending_path(), {"marker": marker,
@@ -448,7 +528,7 @@ def cmd_configure(args, cfg):
   print("gemini: a Terminal window is asking for the Gemini API key "
         "(from aistudio.google.com/apikey); waiting up to 10 minutes", flush=True)
   configure_wait()
-  return model_probe(cfg)
+  return check_and_heal(cfg)
 
 
 def build_parser():
@@ -466,6 +546,11 @@ def build_parser():
   c.add_argument("--wait", action="store_true")
   c.add_argument("--interactive", action="store_true")
   c.add_argument("--marker")
+  c.add_argument("--model")
+  c.add_argument("--thinking-budget", type=int)
+  c.add_argument("--max-sources", type=int)
+  c.add_argument("--timeout", type=int)
+  c.add_argument("--list-models", action="store_true")
   return ap
 
 

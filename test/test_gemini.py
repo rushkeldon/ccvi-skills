@@ -187,20 +187,20 @@ def main():
     leaks.append(out + errs)
     cfg = json.load(open(e.path(".ccvi", "gemini.json")))
     check("3 search seeds the default gemini.json",
-          cfg.get("model") == "gemini-2.5-flash" and cfg.get("thinkingBudget") == 0
+          cfg.get("model") == "gemini-3.8-flash" and cfg.get("thinkingBudget") == 1024
           and "modelPro" not in cfg, cfg)
-    check("5 search happy path output", code == 0 and "model: gemini-2.5-flash" in out
+    check("5 search happy path output", code == 0 and "model: gemini-3.8-flash" in out
           and "queries: node lts" in out and "Node 26.13.0 is the LTS." in out
           and "sources:" in out and "https://real.example/0" in out
           and "   Node 26.13.0 is the current LTS line." in out
           and "chips" not in out, (code, out))
     req = posts()[0]
     hdrs = {k.lower(): v for k, v in req["headers"].items()}
-    check("6 key in header only; google_search; thinkingBudget 0",
+    check("6 key in header only; google_search; thinkingBudget 1024",
           hdrs.get("x-goog-api-key") == KEY and "key=" not in req["path"]
           and req["body"]["tools"] == [{"google_search": {}}]
-          and req["body"]["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 0
-          and req["path"].endswith("/models/gemini-2.5-flash:generateContent"), req)
+          and req["body"]["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 1024
+          and req["path"].endswith("/models/gemini-3.8-flash:generateContent"), req)
 
     # 8
     reset([grounded(chunks=0)])
@@ -268,18 +268,67 @@ def main():
       {"name": "models/gemini-9-pro", "supportedGenerationMethods": ["generateContent"]},
       {"name": "models/text-embedding", "supportedGenerationMethods": ["embedContent"]},
     ]
-    reset([err("RESOURCE_EXHAUSTED", 429), err("NOT_FOUND", 404), grounded()])
+    # 21: a working configured model is kept, with no model listing at all
+    reset([grounded()])
+    code, out, errs = e.run(["configure"])
+    leaks.append(out + errs)
+    probed = [r["path"].split("/models/")[1].split(":")[0] for r in posts()]
+    cfg = json.load(open(e.path(".ccvi", "gemini.json")))
+    check("21 configure shows settings and keeps a working model",
+          code == 0 and probed == ["gemini-3.8-flash"] and cfg["model"] == "gemini-3.8-flash"
+          and "settings (" in out and "thinkingBudget  1024" in out and "key present" in out
+          and "no change" in out
+          and not any(r["method"] == "GET" for r in FAKE["requests"]), (code, out, probed))
+
+    # 16: the configured model misses, so fall back: flash first, then flash-lite
+    reset([err("RESOURCE_EXHAUSTED", 429), err("RESOURCE_EXHAUSTED", 429),
+           err("NOT_FOUND", 404), grounded()])
     if os.path.exists(e.path("osascript.log")):
       os.remove(e.path("osascript.log"))
     code, out, errs = e.run(["configure"])
     leaks.append(out + errs)
     probed = [r["path"].split("/models/")[1].split(":")[0] for r in posts()]
     cfg = json.load(open(e.path(".ccvi", "gemini.json")))
-    check("16 configure with key: no Terminal, skips 429 and 404, saves winner",
+    check("16 configure: dead model falls back, skips 429 and 404, saves winner",
           code == 0 and not os.path.exists(e.path("osascript.log"))
-          and probed == ["gemini-9-flash", "gemini-8-flash", "gemini-7-flash"]
+          and probed == ["gemini-3.8-flash", "gemini-9-flash", "gemini-8-flash", "gemini-7-flash"]
           and cfg["model"] == "gemini-7-flash"
-          and "configured - model gemini-7-flash" in out, (code, out, probed, cfg))
+          and "configured - model gemini-7-flash (was gemini-3.8-flash)" in out,
+          (code, out, probed, cfg))
+
+    # 22: --model that does not answer saves nothing
+    reset([err("RESOURCE_EXHAUSTED", 429)])
+    code, out, _ = e.run(["configure", "--model", "gemini-9-pro", "--thinking-budget", "0"])
+    cfg = json.load(open(e.path(".ccvi", "gemini.json")))
+    check("22 configure --model refuses a model that misses; nothing saved",
+          code == 6 and "nothing saved" in out and cfg["model"] == "gemini-7-flash"
+          and cfg["thinkingBudget"] == 1024, (code, out, cfg))
+
+    # 23: --model that answers, plus other settings, saves them all
+    reset([grounded()])
+    code, out, _ = e.run(["configure", "--model", "gemini-9-pro", "--thinking-budget", "512",
+                          "--max-sources", "5"])
+    cfg = json.load(open(e.path(".ccvi", "gemini.json")))
+    check("23 configure --model and settings save after a good probe",
+          code == 0 and cfg["model"] == "gemini-9-pro" and cfg["thinkingBudget"] == 512
+          and cfg["maxSources"] == 5 and "saved maxSources, model, thinkingBudget" in out,
+          (code, out, cfg))
+
+    # 24: settings without --model need no request; bad values are usage errors
+    reset()
+    code, out, _ = e.run(["configure", "--timeout", "90"])
+    c2 = e.run(["configure", "--max-sources", "0"])[0]
+    cfg = json.load(open(e.path(".ccvi", "gemini.json")))
+    check("24 non-model settings save offline; invalid values exit 2",
+          code == 0 and cfg["timeoutSeconds"] == 90 and not FAKE["requests"] and c2 == 2,
+          (code, out, c2, cfg))
+
+    # 25: --list-models lists text models, marks the configured one, skips embeddings
+    reset()
+    code, out, _ = e.run(["configure", "--list-models"])
+    check("25 configure --list-models marks the configured model",
+          code == 0 and "* gemini-9-pro" in out and "  gemini-9-flash-lite" in out
+          and "embedding" not in out and not posts(), (code, out))
   finally:
     e.close()
 
@@ -305,11 +354,11 @@ def main():
       fh.write(KEY + "\n")
     FAKE["models"] = [{"name": "models/gemini-2.5-flash",
                        "supportedGenerationMethods": ["generateContent"]}]
-    reset([grounded()])
+    reset([err("NOT_FOUND", 404), grounded()])
     code, out, _ = e.run(["configure", "--wait"])
     check("18 configure --wait completes once the marker says ok",
           code == 0 and not os.path.exists(pending) and not os.path.exists(marker)
-          and "configured - model gemini-2.5-flash" in out, (code, out))
+          and "configured - model gemini-2.5-flash (was gemini-3.8-flash)" in out, (code, out))
 
     os.remove(e.path("keychain.txt"))
     code, out, _ = e.run(["configure"])

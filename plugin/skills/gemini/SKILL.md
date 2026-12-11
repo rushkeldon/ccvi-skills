@@ -1,7 +1,7 @@
 ---
 name: gemini
 description: search•read•configure - Google-grounded web search and web-page reading through the Gemini API, via /gemini [verb]. Use in any session, whenever you or the user want to search the web with Gemini, look something up online, check a current fact, version, or release, or read a web page. It is a web search in its own right, usable alongside or instead of any other search tool. macOS only; the API key lives in the Keychain.
-argument-hint: "[verb] {query | urls} [question] [force]"
+argument-hint: "[verb] {query | urls} [question] [force] [model]"
 allowed-tools: Bash(python3:*)
 # Machine-readable verb schema (host-facing). The prose below remains authoritative
 # for the model; this block MIRRORS it for a host that renders a verb menu and
@@ -11,7 +11,8 @@ verbs:
   search:    { order: 1, params: [ { name: query, type: string, required: true } ] }
   read:      { order: 2, params: [ { name: urls,     type: string, required: true },
                                    { name: question, type: string, required: false } ] }
-  configure: { order: 3, params: [ { name: force, type: boolean, required: false, default: false } ] }
+  configure: { order: 3, params: [ { name: force, type: boolean, required: false, default: false },
+                                   { name: model, type: string,  required: false } ] }
 ---
 
 # gemini
@@ -43,12 +44,13 @@ Single entry point - **`/gemini [verb] [args]`**:
 |---|---|
 | `/gemini search {query}` | Grounded answer plus sources (title, real URL, one-line note each) |
 | `/gemini read {urls} [question]` | Gemini fetches 1-5 pages itself and answers `question` from them (default: summarize each) |
-| `/gemini configure [force]` | Confirm the key works and pick a working model; with no key (or `force`), open a Terminal for key entry |
+| `/gemini configure [force] [model]` | Show the settings and check the configured model; walk the user through any changes; with no key (or `force`), open a Terminal for key entry first |
 | `/gemini` (no args) | Print the help cheat-sheet (see **Help output**) |
 
 Natural language maps the obvious way: "look up the latest Gradle release" means `search`,
 "what does this page say about X" means `read`, and "set up / fix the Gemini key" means
-`configure` (`force` when the key is known bad or being rotated).
+`configure` (`force` when the key is known bad or being rotated), and "switch Gemini to
+model X" means `configure` with `model`.
 
 ## Run the script
 
@@ -65,6 +67,8 @@ GEMINI_EOF
 python3 "{SKILL_DIR}/scripts/gemini.py" read "<url>" ["<url>" ...] [--question "<question>"]
 python3 "{SKILL_DIR}/scripts/gemini.py" configure [--force]
 python3 "{SKILL_DIR}/scripts/gemini.py" configure --wait
+python3 "{SKILL_DIR}/scripts/gemini.py" configure --list-models
+python3 "{SKILL_DIR}/scripts/gemini.py" configure [--model NAME] [--thinking-budget N] [--max-sources N] [--timeout N]
 ```
 
 Run every `configure` and `configure --wait` call with a Bash `timeout` of **400000** ms:
@@ -87,12 +91,24 @@ good: What is the latest stable Gradle release (not a milestone or RC), and its 
 `search` prints roughly ten lines by design: the model, the queries Gemini ran, the answer,
 and then one line per source with a short note. It never prints page bodies. To go deeper on
 a source, use `/gemini read`, WebFetch, or `curl`, not another broad search. `read` takes at
-most 5 URLs, and one large page can cost about 100k free-tier tokens, so read only the 1-2
-pages that matter.
+most 5 URLs, and one large page can cost about 100k tokens, so read only the 1-2 pages
+that matter.
 
-**The free tier allows 5 requests per minute** (`gemini-2.5-flash`, measured 2026-11-15),
-and `configure` spends one or more of them on its model probe. Batch your questions into
-one brief rather than firing several searches in a row.
+**Batch your questions into one brief** rather than firing several searches in a row. On a
+paid key that saves money; on a free key it saves a tiny quota.
+
+## Tiers and cost
+
+The free tier no longer supports this skill well (probed 2026-12-11): Grounding with Google
+Search is "Not available" on the free tier for every Gemini 3 and newer model, and
+`gemini-2.5-flash` dropped off the free rate-limit table. The only free model that still
+grounds is `gemini-2.5-flash-lite`, at about 20 requests a day.
+
+On the paid tier, the default `gemini-3.8-flash` costs $0.75 / $3.75 per 1M input / output
+tokens (doubling on 2027-01-01), plus 5,000 free grounded searches a month and $14 per 1,000
+after that: roughly $4 per 1,000 searches. Paid tier is a prepaid credit balance in AI Studio,
+so calls stop with a 429 when the credit runs out rather than billing more. Enabling billing
+is the user's decision; never click through a payment step for them.
 
 ## Exit codes and self-healing
 
@@ -131,20 +147,36 @@ safe to hand-edit:
 | key | default | meaning |
 |---|---|---|
 | `keychain.service` / `keychain.account` | `ccvi.gemini` / `apiKey` | where the key lives in the Keychain |
-| `model` | `gemini-2.5-flash` | the model every verb uses; `configure` rewrites it after probing live models |
+| `model` | `gemini-3.8-flash` | the model every verb uses |
 | `maxSources` | `8` | how many sources `search` lists |
 | `timeoutSeconds` | `60` | per-request HTTP timeout |
-| `thinkingBudget` | `0` | Gemini thinking tokens; 0 is fastest |
+| `thinkingBudget` | `1024` | Gemini thinking tokens, billed as output; a modest budget picks better queries and weighs conflicting sources; `0` is fastest and cheapest |
 
-`configure` never trusts model names. It lists the live models, then probes the flash
-candidates with a real grounded call, because on the free tier a listed model can still
-answer 404 ("no longer available") or 429 (zero quota).
+## The configure walk-through
+
+`configure` with a key in place **keeps what works**. It prints the current settings, then
+probes the configured model with one real grounded call:
+
+- **It answers:** nothing changes (`... answers a grounded call - no change`).
+- **It misses** (404 retired, 429 no quota on this tier): the script lists the live models
+  and probes grounded flash candidates, newest first, then flash-lite, and saves the first
+  that answers (`configured - model X (was Y)`). Tell the user it switched, and why.
+
+Then **walk the user through changes**: relay the settings in prose, and ask whether they
+want any of them changed. Apply only what they ask for, with the flags:
+
+- `--model NAME` probes NAME first and saves nothing if it misses (exit 6). Use
+  `--list-models` to show the live text models, the configured one marked `*`.
+- `--thinking-budget N` (0 or more), `--max-sources N` and `--timeout N` (1 or more) save
+  without any request.
+
+Each change run prints the settings again. Never change a setting the user did not ask
+for, and never pick a pricier model (a Pro or Gemini 4 tier) on the user's behalf.
 
 ## What this skill does not do
 
-- **No Pro tier.** On the free tier, `gemini-2.5-pro` returns 404 and
-  `gemini-3.1-pro-preview` returns 429 (probed 2026-11-15). Turning on billing is the
-  user's decision, and it costs real money.
+- **No automatic tier or model upgrades.** Billing, and any model pricier than the default,
+  are the user's choice; the fallback only ever picks flash or flash-lite.
 - No video, audio, image, deep-research, or Maps verbs yet.
 - Never prints, logs, or passes the key in argv. It is read inside the script and sent
   only in a request header.
@@ -156,10 +188,10 @@ When the user runs `/gemini` with no arguments (or asks what it can do), reply w
 this - no preamble, no postscript:
 
 ```text
-/gemini · v0.0.51 - grounded web search and page reading via the Gemini API:
+/gemini · v0.0.52 - grounded web search and page reading via the Gemini API:
 • search {query}           - grounded answer + sources (real URLs, one-line notes)
 • read {urls} [question]   - Gemini fetches 1-5 pages and answers from them
-• configure [force]        - verify the key and pick a live model; no key or force: Terminal key entry
+• configure [force] [model] - show settings, check the model, change what you ask; no key or force: Terminal key entry
 
-Key: macOS Keychain (ccvi.gemini / apiKey). Config: ~/.ccvi/gemini.json. Free tier: 5 requests/minute.
+Key: macOS Keychain (ccvi.gemini / apiKey). Config: ~/.ccvi/gemini.json. Default model gemini-3.8-flash (paid tier; free tier no longer grounds Gemini 3+).
 ```

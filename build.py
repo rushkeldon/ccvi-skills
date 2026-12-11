@@ -252,7 +252,8 @@ MANIFEST_SKILLS = [
       {"name": "search", "params": [_param("query", True, "freeform")]},
       {"name": "read", "params": [_param("urls", True, "freeform"),
                                   _param("question", False, "freeform")]},
-      {"name": "configure", "params": [_param("force", False, "flag")]},
+      {"name": "configure", "params": [_param("force", False, "flag"),
+                                       _param("model", False, "freeform")]},
     ],
   },
   {
