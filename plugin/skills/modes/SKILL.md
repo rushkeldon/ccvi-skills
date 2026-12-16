@@ -158,7 +158,7 @@ Status vocabulary: `pending`, `in_progress`, `completed`, `cancelled` (underscor
 
 **This skeleton is a floor to prune from, not a checklist to fill — scale rigor to risk** (a 3-line bugfix needs no Architecture section). Note what's deliberately *present* and *absent*: the high-value rails an implementer needs are **done-when checks**, **out-of-scope fences**, **conventions made explicit**, and **stable anchors** (the four things organic plans tend to omit); and there is **no "Open questions" section** by design (resolve / promote-to-spike / record-as-assumption instead). Always include the standing escape hatch: **if reality doesn't match the plan, STOP and surface — don't improvise.**
 
-**Three hard format rules (so the plan keeps rendering in Cursor):** (1) edit surgically — flip only the `status:` line located by `id`; never re-emit/reorder the frontmatter or churn ids. (2) Always-quote free-text scalars (`overview`, `content`) — an unquoted value with embedded quotes or a colon-space collapses the whole frontmatter and blanks every todo; round-trip through a real YAML parser if unsure. (3) Preserve additive keys like `phase`.
+**Three hard format rules (so the plan keeps rendering in Cursor):** (1) edit surgically — flip only the `status:` line located by `id`; never re-emit/reorder the frontmatter or churn ids. (2) Always-quote free-text scalars (`overview`, `content`) — an unquoted value with embedded quotes or a colon-space collapses the whole frontmatter and blanks every todo; round-trip through a real YAML parser if unsure. (3) Preserve additive keys like `phase`. And one versioning rule: a new plan is `version: "1.0"`; after that, any edit that changes the plan's scope or feature definition bumps `version` and appends a `type: scope` entry to the frontmatter `updates:` log in the same edit (the plan editor draws its revision history table from that log, so no such table goes in the body). The plans skill's **Plan versions and the revision history** section is the full rule.
 
 **Directory handling:**
 
@@ -721,7 +721,7 @@ Do not surface this branch unless a tool actually got denied — the happy path 
 When the user asks for the cheat sheet (any natural-language phrasing — "show me the modes", "what modes are available?", "modes cheat sheet"), reply with this exact text — preserve the structure, bullets, and order. No paraphrasing, no preamble, no closing remarks:
 
 ```text
-Modes · v0.0.52:
+Modes · v0.0.53:
 • plan [dir] — new *.plan.md created in [dir] (default ./); edit/copy/move any existing .md anywhere; md-delete & non-md writes blocked; mutex with agent
 • agent — full agency; mutex with plan
 • agent-loop [pct] [timerDuration=N] [subagents=peer|economy[,optional]] — autonomous keep-moving loop; hand-off at pct% context (20-99); wakeup every N min (20-60, default 20); clears all modes on entry; mutex with plan/agent

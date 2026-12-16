@@ -85,7 +85,7 @@ elements a strong plan has and weak plans omit: **done-when checks** (behavioral
 ## The plan-write discipline (binding on build, update, archive — any verb that writes or moves a plan)
 
 Plans must render cleanly in **plan renderers** — Cursor's plans panel and the CCVI
-Plan Editor. Five non-negotiable rules whenever you write or edit a plan file:
+Plan Editor. Six non-negotiable rules whenever you write or edit a plan file:
 
 1. **Surgical edits only.** To change a todo, locate it by its stable `id` and mutate
    only the relevant line (almost always `status:`). **Never** re-emit or reorder the
@@ -108,8 +108,9 @@ Plan Editor. Five non-negotiable rules whenever you write or edit a plan file:
 3. **Preserve additive keys.** Cursor ignores unknown frontmatter keys, so a plan may
    carry extras — a **`phase`** key grouping todos, a **`version`** key (a quoted
    `"MAJOR.MINOR"` revision counter the plan-editor badge and `/plans update` maintain), and
-   an **`updates:`** key — a YAML **sequence** of revision entries `/plans update` appends
-   (each `{ type: verify|review, model, at: "<UTC yyyy-mm-ddThh:mmZ>", version }`), placed as
+   an **`updates:`** key — a YAML **sequence** of revision entries, one per version bump
+   (each `{ type: verify|review|scope, model, at: "<UTC yyyy-mm-ddThh:mmZ>", version }`, plus an
+   optional `note`; see **Plan versions and the revision history**), placed as
    the **final** frontmatter key (after `isProject:`) so it never disturbs the `todos:` block.
    Never strip or reorder these; always quote `version` (a bare `1.10` YAML-coerces to the
    float `1.1`) and the `updates` entries' `at`/`model`/`version`; never let one become
@@ -130,10 +131,64 @@ Plan Editor. Five non-negotiable rules whenever you write or edit a plan file:
    than a tagged one. **Why:** plan renderers syntax-paint fences, auto-detecting
    untagged ones as *some* language — untagged prose comes out as keyword confetti.
 
+6. **A change of scope is a new version.** Any edit that changes what the plan will build
+   bumps `version` and appends an `updates:` entry in the same edit, whoever makes it and
+   whether or not a `/plans` verb is running. The full rule, with what counts and what does
+   not, is **Plan versions and the revision history** below.
+
 > **After any frontmatter write, validate it parses** — run
 > `~/.ccvi/node/current/bin/node tools/plan-check.cjs <file>` (node resolved per **Validating a
 > plan**, which also gives the python/ruby fallback).
 > If it doesn't pass, you've corrupted the plan — fix before proceeding, don't leave it broken.
+
+## Plan versions and the revision history
+
+A plan carries a revision counter (`version:`, a quoted `"MAJOR.MINOR"`) and a log of how it
+got there (`updates:`). The plan editor shows the counter as a badge and renders the log as the
+"Plan Revision History" table. **The two move together: every bump appends one entry, and an
+entry is never written without a bump.** This is shared doctrine, binding on every verb and on
+any hand edit of a plan, in or out of `/modes plan`.
+
+**A new plan is `1.0`.** `write` puts `version: "1.0"` in the frontmatter and no `updates:` key:
+the first version has no revision behind it.
+
+**Two things bump the version and add a row:**
+
+1. **`/plans update`**, from a `.review.md` or a `.verify.md`, every time. Entry `type` is
+   `review` or `verify`, and `model` is the model that produced the report.
+2. **Any change after 1.0 that changes scope or feature definition**, however it is made: a
+   conversation in plan mode, a decision the user hands down mid-build, an edit by hand. Entry
+   `type` is `scope`, and `model` is the model making the edit (the session's own id). That
+   means a change to WHAT the plan builds: a step or todo added, removed, or redefined; a
+   decision reversed; a behavior, default, name, or contract the implementer builds to changed;
+   the out-of-scope fence moved.
+
+**What does not bump:** a todo's `status` flip (`build`, or a hand edit), a typo or wording fix
+that changes no meaning, a formatting or fence-tag fix, and a note added to the body recording
+what a build found. If a reader of the old version would build the same thing, it is not a new
+version. Several scope changes made in one sitting, before the plan is handed back to the user,
+are one bump and one row, not one each.
+
+**How to bump.** `MINOR < 9`: `MAJOR.(MINOR+1)`. `MINOR >= 9`: `(MAJOR+1).0` (`1.9` → `2.0`).
+An absent or blank `version` counts as `1.0`. Write it surgically as a quoted string: replace the
+`version:` line, or insert one immediately after `name:` when there is none.
+
+**How to add the row.** Append one entry to `updates:` (create the key as the **final**
+frontmatter key, after `isProject:`, when absent), oldest first, never reordering what is there:
+
+```yaml
+updates:
+  - type: <verify|review|scope>
+    model: "<the report's model, or for scope the session's model id; unknown when unknowable>"
+    at: "<UTC to the minute, from date -u +%Y-%m-%dT%H:%MZ>"
+    version: "<the post-bump X.Y>"
+    note: "<scope only, optional: one line on what changed>"
+```
+
+Quote `model`, `at`, `version`, and `note`. `note` is an additive key: a renderer that does not
+know it ignores it, and nothing may depend on it. **Write nothing to the body for this**: no
+"Changes" or "Version history" table in the markdown. The frontmatter is the one copy, and the
+plan editor draws the table from it. Validate the frontmatter parses afterwards.
 
 ## Validating a plan
 
@@ -255,8 +310,9 @@ unresolved decisions) above.
    plan-authoring directory), write to `{planDir}/{baseName}.plan.md`; otherwise write
    `{baseName}.plan.md` into `./` (the cwd). **Never overwrite** — if the target exists,
    bump `-2`, `-3`, … until the name is free.
-3. **Write the plan** following the disciplines referenced above, then **validate the
-   frontmatter parses** (round-trip through a YAML parser).
+3. **Write the plan** following the disciplines referenced above, with `version: "1.0"`
+   immediately after `name:` and no `updates:` key (see **Plan versions and the revision
+   history**), then **validate the frontmatter parses** (round-trip through a YAML parser).
 4. **Echo the full written path** so the user knows exactly where it landed.
 
 ---
@@ -464,6 +520,11 @@ its brief must say so explicitly.
 **does not match what the plan describes**, **STOP and surface it — do not improvise.** A
 diverged reality is the derail case; report it as a cheap question instead of guessing.
 
+**A status flip is not a new version, but a change of scope during a build is.** Flipping
+todos never touches `version` or `updates:`. When the user changes what the plan builds while
+it is being built and the plan is edited to match, that edit bumps the version and appends a
+`scope` entry (**Plan versions and the revision history**).
+
 `build` does **not** auto-run `verify`/`review` and does **not** refuse an unverified plan
 (atoms are independent) — though running `verify` first is good practice. All edits obey
 the plan-write discipline (surgical, quoted, additive-keys-preserved). Validate the
@@ -489,7 +550,8 @@ control, so a bad apply is a `git` rollback away.
    `~/.cursor/plans/` copy). Commit **only the plan file** — never `git add -A` — so
    unrelated working changes are not swept in.
 
-0b. **Bump the version.** Read the frontmatter `version:` (a quoted `"MAJOR.MINOR"`). Treat
+0b. **Bump the version**, by the rule in **Plan versions and the revision history**. Read the
+   frontmatter `version:` (a quoted `"MAJOR.MINOR"`). Treat
    an absent/blank version as `1.0`. Bump: if `MINOR < 9`, new = `MAJOR.(MINOR+1)`; if
    `MINOR >= 9`, roll to `(MAJOR+1).0` (e.g. `1.9` → `2.0`). Write it back **surgically** as
    a quoted string `version: "X.Y"` — replace the existing `version:` line, or insert one
@@ -594,7 +656,7 @@ verbatim, never reflowed (it is byte-identical to the one in the repo README, an
 `build.py --check` enforces that):
 
 ```diagram
-/plans · v0.0.52 — lifecycle verbs for *.plan.md files:
+/plans · v0.0.53 — lifecycle verbs for *.plan.md files:
 • write  [name]                                    — author the discussed plan into a *.plan.md
 • review [plan.md] [out] [model]                   — vet the plan's quality → report card
 • verify [plan.md] [out] [model]                   — audit each todo's status vs. reality → report card
