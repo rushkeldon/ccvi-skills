@@ -30,37 +30,30 @@ Env (tests and the live smoke):
                               guards still run first; nothing is recorded as launched)
   AUTOPROMPT_FLOORS_JSON=...  replace FLOORS wholesale (JSON of the same shape)
   AUTOPROMPT_PORTS=...        the /whoami ports to sweep: 'none', or ports and FIRST-LAST ranges
-  AUTOPROMPT_RECENT_PROJECTS_GLOBS=...
-                              os.pathsep-separated globs replacing BOTH JetBrains products'
-                              recentProjects.xml globs (the newest match by mtime is read)
-  AUTOPROMPT_RUNNING_APPS=... comma-separated app names ("IntelliJ IDEA") treated as running;
-                              when set, even empty, `ps` is not called
 
-Launch is idempotent (launch_ide). Two guards run before `open -a`, and either one hitting
-skips the launch: a launch of the same project under LAUNCH_MEMORY_S ago
-(~/.ccvi/autoprompt_launches.json), and, for IntelliJ IDEA and Android Studio only, the IDE
-process running AND its newest recentProjects.xml marking the project opened="true".
+Launch is idempotent (launch_ide). One guard runs before `open -a`: a launch of the same
+project under LAUNCH_MEMORY_S ago (~/.ccvi/autoprompt_launches.json) is not repeated. Past that
+window, `open -a` runs whenever no live window answers /whoami.
 
 Spike, 2026-11-05, IntelliJ IDEA 2026.2: three `open -a "IntelliJ IDEA" <project>` calls on a
 throwaway git project, two of them within 1.5 s while it was loading and a third once it had
 settled, left exactly one project window, and the IDE's pid never changed. No restart or reopen
-reproduced on IntelliJ. Android Studio and VS Code were not probed, so both guards are built
-anyway. Two facts from the same spike shape them:
-- `pgrep -f "/IntelliJ IDEA.app/Contents/MacOS/"` exited 1 while IntelliJ's main process
-  (`/Applications/IntelliJ IDEA.app/Contents/MacOS/idea`) was running, though it did list
-  Android Studio's. `ps -axo comm=` lists both, so "app running" is read from ps
-  (app_running), never pgrep.
-- recentProjects.xml is written lazily: the probe project never appeared in
-  IntelliJIdea2026.2/options/recentProjects.xml, even after its window closed, while the
-  long-open projectx project read opened="true". So the opened="true" guard cannot see a
-  just-launched project; the launch-memory guard is the one that covers the startup race.
+reproduced on IntelliJ. Android Studio and VS Code were not probed.
+
+There is deliberately NO "already open in the IDE" guard. One existed until 2026-12-21: it
+skipped the launch when the JetBrains IDE was running and its newest recentProjects.xml marked
+the project opened="true". That file is not live state. On 2026-12-21 it had last been written
+at 17:29:58, before the running IntelliJ started (17:33:19), and it marked oratio,
+android-cerebro, pa, and ccvi-idea open with no window for any of them, while omitting two
+projects that were open. A send to oratio was reported "open in IntelliJ IDEA but CCVI is not
+answering - not relaunched", and the drop sat until Keldon opened the project by hand. A
+project that IS open with CCVI down now gets `open -a`, which only fronts its window.
 
 Everything home-relative goes through Path.home(), so a test can fake the whole machine by
 setting HOME.
 """
 
 import argparse
-import glob
 import json
 import os
 import re
@@ -72,7 +65,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
-import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
@@ -614,14 +606,6 @@ def capability(editor_id):
 LAUNCH_MEMORY_S = 180
 LAUNCH_PRUNE_MS = 24 * 3600 * 1000
 
-# JetBrains config dirs are versioned side by side (IntelliJIdea2022.3 ... IntelliJIdea2026.2),
-# so only the newest recentProjects.xml by mtime is the running product's.
-RECENT_PROJECTS_GLOBS = {
-    "idea": "Library/Application Support/JetBrains/IntelliJIdea*/options/recentProjects.xml",
-    "as": "Library/Application Support/Google/AndroidStudio*/options/recentProjects.xml",
-}
-
-
 def launches_path():
     return Path.home() / ".ccvi" / "autoprompt_launches.json"
 
@@ -664,63 +648,6 @@ def recent_launch_age_s(project_dir):
     return age_s if 0 <= age_s < LAUNCH_MEMORY_S else None
 
 
-def recent_projects_file(editor_id):
-    override = os.environ.get("AUTOPROMPT_RECENT_PROJECTS_GLOBS")
-    if override is not None:
-        patterns = [g for g in override.split(os.pathsep) if g]
-    elif editor_id in RECENT_PROJECTS_GLOBS:
-        patterns = [str(Path.home() / RECENT_PROJECTS_GLOBS[editor_id])]
-    else:
-        return None
-    files = []
-    for pat in patterns:
-        for f in glob.glob(pat):
-            try:
-                files.append((os.path.getmtime(f), f))
-            except OSError:
-                continue
-    return max(files)[1] if files else None
-
-
-def jetbrains_open(editor_id, project_dir):
-    """True when the newest recentProjects.xml marks project_dir opened="true". Shape, ported
-    from projectx's agent_slots.py open_in_ide (verified 2026-11-02):
-      <entry key="$USER_HOME$/Desktop/working/x"><value><RecentProjectMetaInfo opened="true"/>
-    opened="true" survives a normal quit, so it means "open now" only while the IDE runs."""
-    f = recent_projects_file(editor_id)
-    if not f:
-        return False
-    try:
-        root = ET.parse(f).getroot()
-    except (OSError, ET.ParseError):
-        return False
-    home = str(Path.home())
-    for entry in root.iter("entry"):
-        key = entry.get("key")
-        if not key or os.path.realpath(key.replace("$USER_HOME$", home)) != project_dir:
-            continue
-        if any(m.get("opened") == "true" for m in entry.iter("RecentProjectMetaInfo")):
-            return True
-    return False
-
-
-def app_running(app):
-    override = os.environ.get("AUTOPROMPT_RUNNING_APPS")
-    if override is not None:
-        return app in {a.strip() for a in override.split(",")}
-    try:
-        r = subprocess.run(["ps", "-axo", "comm="], capture_output=True, text=True)
-    except OSError:
-        return False
-    # The app's own main executable, not a helper bundle nested inside it.
-    marker = "/%s.app/Contents/MacOS/" % app
-    for line in r.stdout.splitlines():
-        i = line.find(marker)
-        if i >= 0 and "/" not in line[i + len(marker):]:
-            return True
-    return False
-
-
 # `open -a` hands the CALLER's environment to a newly launched app (probed 2026-11-06 with a
 # throwaway .app that dumped its env: PROBE_LEAK=1 and the agent's CLAUDECODE=1 both arrived).
 # The caller is a Claude Code Bash tool, whose env carries that session's settings.json env
@@ -747,10 +674,6 @@ def launch_ide(editor_id, project_dir):
     age_s = recent_launch_age_s(project_dir)
     if age_s is not None:
         return "launched %ds ago; waiting for CCVI to start - not relaunched" % int(age_s)
-    # The XML first: it is a file read, and a miss spares the ps call.
-    if editor_id in RECENT_PROJECTS_GLOBS and jetbrains_open(editor_id, project_dir) \
-            and app_running(app):
-        return "open in %s but CCVI is not answering; the drop waits - not relaunched" % app
     if os.environ.get("AUTOPROMPT_NO_LAUNCH") == "1":
         return 'would run: open -a "%s" "%s"' % (app, project_dir)
     if sys.platform != "darwin":

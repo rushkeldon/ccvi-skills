@@ -4,7 +4,7 @@ Harness for plugin/skills/autoprompt/scripts/autoprompt.py.
 
 Runs the real script as a subprocess against a throwaway HOME (config, agent_state, the
 Trash, the IDE install dirs, recentProjects.xml, and the launch memory are all fakes) with
-AUTOPROMPT_NO_LAUNCH=1 and AUTOPROMPT_RUNNING_APPS empty, over real git repos and worktrees
+AUTOPROMPT_NO_LAUNCH=1, over real git repos and worktrees
 built in a temp dir. The one real-launch case puts a fake `open` first on PATH.
 
 Run:  python3 test/test_autoprompt.py     (exit 0 = all green; exit 1 = failures)
@@ -82,11 +82,8 @@ def check(name, cond, detail=""):
 
 def run(home, args, stdin="", env_extra=None, cwd=None):
     env = dict(os.environ, HOME=home, AUTOPROMPT_NO_LAUNCH="1")
-    for k in ("AUTOPROMPT_FLOORS_JSON", "AUTOPROMPT_RECENT_PROJECTS_GLOBS"):
-        env.pop(k, None)
+    env.pop("AUTOPROMPT_FLOORS_JSON", None)
     env["AUTOPROMPT_PORTS"] = str(FAKE_PORT)
-    # Hermetic by default: no app counts as running, and ps is never called.
-    env["AUTOPROMPT_RUNNING_APPS"] = ""
     if env_extra:
         env.update(env_extra)
     r = subprocess.run([sys.executable, SCRIPT] + args, input=stdin, capture_output=True,
@@ -382,72 +379,21 @@ def main():
             run(home, ["clear", lg])
         os.remove(os.path.join(home, ".ccvi", "autoprompt_launches.json"))
 
-        # ---- launch guard 2: open in a running JetBrains IDE (idea, as only)
+        # ---- no "already open" guard: recentProjects.xml is not live state (2026-12-21, oratio)
         hp_dir = os.path.join(home, "Desktop", "hp")
         hp = make_repo(hp_dir)
-        jb = os.path.join(home, "Library", "Application Support", "JetBrains")
-        new_xml = os.path.join(jb, "IntelliJIdea2026.2", "options", "recentProjects.xml")
-        old_xml = os.path.join(jb, "IntelliJIdea2025.3", "options", "recentProjects.xml")
-        now_s = time.time()
-        recent_projects(new_xml, [("$USER_HOME$/Desktop/hp", True)], mtime=now_s)
-        running = {"AUTOPROMPT_RUNNING_APPS": "IntelliJ IDEA"}
+        recent_projects(os.path.join(home, "Library", "Application Support", "JetBrains",
+                                     "IntelliJIdea2026.2", "options", "recentProjects.xml"),
+                        [("$USER_HOME$/Desktop/hp", True)])
         rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi")
-        check("open/opened=true but the app is not running launches", rc == 0
+        check("open/a stale opened=true in recentProjects.xml still launches", rc == 0
+              and "would run: open -a" in out and "not relaunched" not in out, out)
+        run(home, ["clear", hp])
+        rc, out = run(home, ["open", hp])
+        check("open/the open verb launches past a stale opened=true too", rc == 0
               and "would run: open -a" in out, out)
-        run(home, ["clear", hp])
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi", env_extra=running)
-        check("open/opened=true and the app running is not relaunched", rc == 0
-              and ide_line(out) == "ide: IntelliJ IDEA (preference) - open in IntelliJ IDEA but "
-              "CCVI is not answering; the drop waits - not relaunched", out)
-        run(home, ["clear", hp])
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi",
-                      env_extra={"AUTOPROMPT_RUNNING_APPS": "Android Studio"})
-        check("open/another app running does not count", rc == 0 and "would run" in out, out)
-        run(home, ["clear", hp])
-        recent_projects(new_xml, [("$USER_HOME$/Desktop/hp", False)], mtime=now_s)
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi", env_extra=running)
-        check("open/opened=false launches", rc == 0 and "would run" in out, out)
-        run(home, ["clear", hp])
-        recent_projects(old_xml, [("$USER_HOME$/Desktop/hp", True)], mtime=now_s - 3600)
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi", env_extra=running)
-        check("open/an older config dir's opened=true is ignored", rc == 0 and "would run" in out,
-              out)
-        run(home, ["clear", hp])
-        os.utime(old_xml, (now_s + 60, now_s + 60))
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi", env_extra=running)
-        check("open/the newest config dir by mtime is the one read", rc == 0
-              and "not relaunched" in out, out)
-        run(home, ["clear", hp])
-        elsewhere = os.path.join(tmp, "elsewhere", "recentProjects.xml")
-        recent_projects(elsewhere, [(hp, True)])
-        vs_ext = os.path.join(home, ".vscode", "extensions", "appcloud9.ccvi-vscode-1.2.33")
-        os.makedirs(vs_ext)
-        rc, out = run(home, ["send", hp, "--ide", "vscode", "--prompt-stdin"], stdin="hi",
-                      env_extra=dict(vs_env, AUTOPROMPT_RUNNING_APPS="Visual Studio Code",
-                                     AUTOPROMPT_RECENT_PROJECTS_GLOBS=elsewhere))
-        check("open/vscode gets launch memory only", rc == 0 and "would run" in out, out)
-        run(home, ["clear", hp])
-        shutil.rmtree(os.path.join(home, ".vscode"))
-        rc, out = run(home, ["send", hp, "--prompt-stdin"], stdin="hi",
-                      env_extra=dict(running, AUTOPROMPT_RECENT_PROJECTS_GLOBS=os.path.join(
-                          tmp, "nowhere", "*.xml") + os.pathsep + elsewhere))
-        check("open/AUTOPROMPT_RECENT_PROJECTS_GLOBS replaces the product globs", rc == 0
-              and "not relaunched" in out, out)
-        run(home, ["clear", hp])
-        os.remove(new_xml)
-        shutil.rmtree(os.path.dirname(os.path.dirname(old_xml)))
-        droid_hp = make_repo(os.path.join(home, "Desktop", "droid_hp"),
-                             {"local.properties": "sdk.dir=/x\n"})
-        recent_projects(os.path.join(home, "Library", "Application Support", "Google",
-                                     "AndroidStudio2026.1.4", "options", "recentProjects.xml"),
-                        [("$USER_HOME$/Desktop/droid_hp", True)])
-        rc, out = run(home, ["send", droid_hp, "--prompt-stdin"], stdin="hi",
-                      env_extra={"AUTOPROMPT_RUNNING_APPS": "Android Studio"})
-        check("open/Android Studio reads its own recentProjects.xml", rc == 0
-              and "open in Android Studio but CCVI is not answering" in out, out)
-        run(home, ["clear", droid_hp])
-        shutil.rmtree(os.path.join(home, "Library", "Application Support", "Google",
-                                   "AndroidStudio2026.1.4", "options"))
+        shutil.rmtree(os.path.join(home, "Library", "Application Support", "JetBrains",
+                                   "IntelliJIdea2026.2", "options"))
 
         # ---- capability
         rc, out = run(home, ["show", plain])

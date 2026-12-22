@@ -183,10 +183,9 @@ relay the `refused:` line and stop - do not retry with different arguments unask
    no-replace, so two senders never overwrite each other.
 7. Launches the IDE with `open -a "<App>" "<projectDir>"` when no live window is open and
    `shouldStartIDE` is true. The drop is written first and waits, so there is no race. The
-   launch is idempotent: it is skipped (`not relaunched`) when this project was launched under
-   180 s ago (`~/.ccvi/autoprompt_launches.json`), or, for IntelliJ IDEA and Android Studio, when
-   the IDE is running and its newest `recentProjects.xml` marks the project open. Either way the
-   drop waits for CCVI to come up.
+   launch is idempotent: it is skipped (`not relaunched`) only when this project was launched
+   under 180 s ago (`~/.ccvi/autoprompt_launches.json`), and the drop waits for CCVI to come up.
+   Otherwise `open -a` always runs; on a project that is already open it only fronts the window.
 
 A busy target (`mid-turn`, or `human-driven` because someone typed in it recently) still gets
 the drop; it queues behind the current turn like a typed prompt, and the report names the
@@ -230,7 +229,7 @@ When the user runs `/autoprompt` with no arguments (or asks what it can do), rep
 this - no preamble, no postscript:
 
 ```text
-/autoprompt · v0.0.53 - send a prompt to another project's CCVI session:
+/autoprompt · v0.0.54 - send a prompt to another project's CCVI session:
 • send {projectDir} [prompt] [shouldStartIDE] [ide]  - write the next drop; open the IDE if no live window
 • open {projectDir} [ide]                            - open the project in its IDE; send nothing
 • show [projectDir]                                  - what send would do + waiting drops (no arg: config)
