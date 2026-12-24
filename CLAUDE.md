@@ -17,6 +17,8 @@ ccvi-skills/
   plugin/
     .claude-plugin/plugin.json       - name, CANONICAL VERSION, hook registration
     hooks/enforce_modes.py           - PreToolUse hook (modes write filters)
+    formats/README.md                - index of the .<kind>.md formats the skills write
+    formats/template.changes.md      - the .changes.md format (no skill owns it)
     skills/modes/SKILL.md
     skills/modes/scripts/modes.py    - modes fast-path script
     skills/plans/SKILL.md
