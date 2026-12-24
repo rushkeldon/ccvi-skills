@@ -1,8 +1,8 @@
 # ccvi-skills
 
-The skill suite for the **CCVI family** of products (Claude Code via IDE): nine
+The skill suite for the **CCVI family** of products (Claude Code via IDE): ten
 tightly-coupled Claude Code skills - `modes`, `plans`, `seedprompt`, `cleancode`,
-`repos`, `autoprompt`, `aio`, `gemini`, and `findAnyFile` - shipped as **one plugin with
+`repos`, `autoprompt`, `aio`, `gemini`, `findAnyFile`, and `formats` - shipped as **one plugin with
 one version**.
 
 > If you are not using the CCVI family of products, these are probably not the skills
@@ -27,7 +27,7 @@ the project's plan directory, which is what `<docDir>` resolves to - it is an in
 that term, never a rung of its own. In both cases the **tag is the contract**; the
 settings keys behind them are host-local.
 
-Current version: ccvi-skills · v0.0.55
+Current version: ccvi-skills · v0.0.56
 
 ## The skills
 
@@ -42,11 +42,12 @@ Current version: ccvi-skills · v0.0.55
 | autoprompt | `/autoprompt [verb] [args]` | Send a prompt to the agent in another project: writes a CCVI auto-prompt dead drop into that project's per-worktree git dir and, when no live window is open there, opens it in the right IDE (a named one, else the IDE it last ran in, else Android Studio for Android, else a preference).<br>verbs<ul><li><code>send</code> - write the next drop; open the IDE if no live window<ul><li><code>projectDir</code> - a name under <code>workingDir</code>, or a path</li><li><code>prompt</code> - text, or a path to a <code>.md</code> file; the agent writes it if omitted</li><li><code>shouldStartIDE</code> - default true</li><li><code>ide</code> - <code>as</code> \| <code>idea</code> \| <code>vscode</code> \| <code>cursor</code></li></ul></li><li><code>open</code> - open the project in its IDE; send nothing<ul><li><code>projectDir</code> - the project</li><li><code>ide</code> - <code>as</code> \| <code>idea</code> \| <code>vscode</code> \| <code>cursor</code></li></ul></li><li><code>show</code> - what send would do + waiting drops; no arg shows the config<ul><li><code>projectDir</code> - the target project</li></ul></li><li><code>clear</code> - move waiting drops to the Trash<ul><li><code>projectDir</code> - the target project</li></ul></li><li><code>config</code> - show or set a config key<ul><li><code>key</code> - <code>workingDir</code> \| <code>idePreferred</code></li><li><code>value</code> - set when present, show when absent</li></ul></li></ul> |
 | gemini | `/gemini [verb] [args]` | Google-grounded web search and page reading through the Gemini API, for any session: a web search in its own right, usable alongside or instead of any other search tool; key in the macOS Keychain.<br>verbs<ul><li><code>search</code> - grounded answer + sources (real URLs, one-line notes)<ul><li><code>query</code> - the brief</li></ul></li><li><code>read</code> - Gemini fetches 1-5 pages and answers from them<ul><li><code>urls</code> - 1-5 http(s) URLs</li><li><code>question</code> - default: summarize each page</li></ul></li><li><code>configure</code> - verify the key and pick a live model; Terminal key entry when there is no key<ul><li><code>force</code> - re-enter the key</li></ul></li></ul> |
 | findAnyFile | `/findAnyFile [verb] [args]` | Complete whole-volume file search by name through the Find Any File app's `searchfs` tool: sees what Spotlight skips, about 45 s per search; fails loudly when the app is not installed.<br>verbs<ul><li><code>find</code> - one whole-volume search, filtered and capped<ul><li><code>name</code> - file-name fragment(s); all must match</li><li><code>ext</code> - the extension</li><li><code>in</code> - <code>startup</code> (default) \| <code>home</code> \| a folder path</li><li><code>kind</code> - <code>file</code> \| <code>dir</code> \| <code>any</code> (default <code>any</code>)</li><li><code>path</code> - text in the folder path</li><li><code>isExact</code> - match the whole name</li><li><code>isCaseSensitive</code> - match in exact case</li><li><code>shouldIncludePackages</code> - show items inside packages</li><li><code>shouldIncludeInvisible</code> - show invisible items</li><li><code>shouldIncludeTrash</code> - show items in the Trash</li><li><code>depthMax</code> - levels below <code>in</code></li><li><code>dateModifiedAfter</code> - lower bound on the modified date</li><li><code>dateModifiedBefore</code> - upper bound on the modified date</li><li><code>sizeMin</code> - bytes, or <code>K</code>/<code>M</code>/<code>G</code></li><li><code>sizeMax</code> - bytes, or <code>K</code>/<code>M</code>/<code>G</code></li><li><code>limit</code> - paths to print (default 200)</li></ul></li><li><code>status</code> - the app's version and path, the <code>searchfs</code> path, and which volumes can be searched</li></ul> |
+| formats | `/formats [verb] [args]` | The `.<kind>.md` document formats the suite defines, named in the skill's description so every agent knows them: `.plan.md`, `.review.md`, `.verify.md`, `.prompt.md`, `.conventions.md`, `.naming.proposal.md`, and `.changes.md`. Each format's syntax stays with its owning skill; this one indexes them and scaffolds the ownerless ones.<br>verbs<ul><li><code>list</code> - every format, what it is for, and its owner</li><li><code>show</code> - what one format looks like, from its owner<ul><li><code>kind</code> - the format, such as <code>review</code></li></ul></li><li><code>new</code> - scaffold an ownerless format (today: <code>changes</code>)<ul><li><code>kind</code> - the format</li><li><code>subject</code> - what the file is about</li><li><code>pathAndFileName</code> - default: <code>&lt;subjectSlug&gt;.&lt;kind&gt;.md</code> in the doc dir</li></ul></li></ul> |
 
 Inside Claude Code each skill is listed under the plugin prefix (`ccvi-skills:modes`, `ccvi-skills:plans`,
 `ccvi-skills:seedprompt`, `ccvi-skills:cleancode`, `ccvi-skills:repos`,
 `ccvi-skills:autoprompt`, `ccvi-skills:aio`, `ccvi-skills:gemini`,
-`ccvi-skills:findAnyFile`); the slash invocations above work as written.
+`ccvi-skills:findAnyFile`, `ccvi-skills:formats`); the slash invocations above work as written.
 
 ## The /plans lifecycle
 
@@ -125,7 +126,7 @@ claude plugin install ccvi-skills
 ```
 
 The plugin payload is everything under [plugin/](plugin/): the manifest (which also
-registers the modes enforcement hook), the nine skills with their scripts and tools,
+registers the modes enforcement hook), the ten skills with their scripts and tools,
 and the hook script.
 `ccvi-skills.zip` at the repo root is the same tree, packaged reproducibly by
 [build.py](build.py). [manifest.json](manifest.json) - emitted beside the zip and
@@ -154,8 +155,8 @@ version plus each skill's verbs with ordered, typed param lists.
 `modes`, `plans`, and `seedprompt` were ported from the multi-surface
 [skills-anthropic](../skills-anthropic) repo (modes 4.6.0, plans 3.2.0,
 seedprompt 1.1.0) and tightened for the single-surface reality: non-Claude-Code
-branches removed, sibling-skill and host hedges made plain statements. The other six
-(`cleancode`, `repos`, `autoprompt`, `aio`, `gemini`, and `findAnyFile`) are native to
+branches removed, sibling-skill and host hedges made plain statements. The other seven
+(`cleancode`, `repos`, `autoprompt`, `aio`, `gemini`, `findAnyFile`, and `formats`) are native to
 this repo, not ports.
 
 ## License

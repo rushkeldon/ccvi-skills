@@ -73,6 +73,8 @@ STAMPS = [
    re.compile(r"/gemini · v\d+\.\d+\.\d+"), "/gemini · v{v}"),
   (p("plugin", "skills", "findAnyFile", "SKILL.md"),
    re.compile(r"/findAnyFile · v\d+\.\d+\.\d+"), "/findAnyFile · v{v}"),
+  (p("plugin", "skills", "formats", "SKILL.md"),
+   re.compile(r"/formats · v\d+\.\d+\.\d+"), "/formats · v{v}"),
 ]
 
 README = p("README.md")
@@ -277,6 +279,17 @@ MANIFEST_SKILLS = [
                                   _param("sizeMax", False, "freeform"),
                                   _param("limit", False, "freeform", "200")]},
       {"name": "status", "params": []},
+    ],
+  },
+  {
+    "name": "formats",
+    "invocation": "/formats [verb] [args]",
+    "verbs": [
+      {"name": "list", "params": []},
+      {"name": "show", "params": [_param("kind", True, "freeform")]},
+      {"name": "new", "params": [_param("kind", True, "freeform"),
+                                 _param("subject", True, "freeform"),
+                                 _param("pathAndFileName", False, "file")]},
     ],
   },
 ]

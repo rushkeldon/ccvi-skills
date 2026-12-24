@@ -1,6 +1,6 @@
 {
   "name": "ccvi-skills",
-  "version": "0.0.55",
+  "version": "0.0.56",
   "skills": [
     {
       "name": "modes",
@@ -857,6 +857,46 @@
         {
           "name": "status",
           "params": []
+        }
+      ]
+    },
+    {
+      "name": "formats",
+      "invocation": "/formats [verb] [args]",
+      "verbs": [
+        {
+          "name": "list",
+          "params": []
+        },
+        {
+          "name": "show",
+          "params": [
+            {
+              "name": "kind",
+              "required": true,
+              "kind": "freeform"
+            }
+          ]
+        },
+        {
+          "name": "new",
+          "params": [
+            {
+              "name": "kind",
+              "required": true,
+              "kind": "freeform"
+            },
+            {
+              "name": "subject",
+              "required": true,
+              "kind": "freeform"
+            },
+            {
+              "name": "pathAndFileName",
+              "required": false,
+              "kind": "file"
+            }
+          ]
         }
       ]
     }

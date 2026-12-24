@@ -17,8 +17,6 @@ ccvi-skills/
   plugin/
     .claude-plugin/plugin.json       - name, CANONICAL VERSION, hook registration
     hooks/enforce_modes.py           - PreToolUse hook (modes write filters)
-    formats/README.md                - index of the .<kind>.md formats the skills write
-    formats/template.changes.md      - the .changes.md format (no skill owns it)
     skills/modes/SKILL.md
     skills/modes/scripts/modes.py    - modes fast-path script
     skills/plans/SKILL.md
@@ -33,6 +31,8 @@ ccvi-skills/
     skills/gemini/scripts/gemini.py   - gemini fast-path script
     skills/findAnyFile/SKILL.md
     skills/findAnyFile/scripts/find_any_file.py - findAnyFile fast-path script
+    skills/formats/SKILL.md           - its DESCRIPTION is how agents learn the .<kind>.md formats
+    skills/formats/references/         - formats_index.md, template.changes.md; read on demand
   test/test_modes.py                 - golden harness; dev-only, never packaged
   test/test_autoprompt.py            - autoprompt script tests; dev-only, never packaged
   test/test_gemini.py                - gemini script tests; dev-only, never packaged
