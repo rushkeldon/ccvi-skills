@@ -93,7 +93,7 @@ When the user runs `/formats` with no arguments (or asks what it can do), reply 
 this - no preamble, no postscript:
 
 ```text
-/formats · v0.0.58 - the .<kind>.md document formats:
+/formats · v0.0.59 - the .<kind>.md document formats:
 • list                                    - every format, what it is for, and its owner
 • show {kind}                             - what one format looks like, from its owner
 • new {kind} {subject} [pathAndFileName]  - scaffold an ownerless format (today: changes)

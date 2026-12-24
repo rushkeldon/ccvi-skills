@@ -26,9 +26,9 @@ Send a prompt to the agent working in a **different** project. The skill writes 
 **auto-prompt dead drop** into that project's per-worktree git dir
 (`$(git -C <projectDir> rev-parse --absolute-git-dir)/ccvi/`). The CCVI sidecar of the window
 open on that worktree picks it up within about 3 seconds and sends it as a CCVI-attributed
-turn. A drop never opens a window by itself, so when no live window is on the project, `send`
-opens the right IDE there (unless `shouldStartIDE` is false); CCVI starts with the IDE and runs
-the drop as its first turn.
+turn. A drop never opens a window by itself, so `send` opens the right IDE on the project every
+time (unless `shouldStartIDE` is false). With no live window, CCVI starts with the IDE and runs
+the drop as its first turn; a project that is already open is brought to the front.
 
 Humans and agents both use this skill, and it always runs inside some agent's session. When
 `prompt` is omitted, **the agent running the skill authors it**, whoever invoked it.
@@ -63,8 +63,8 @@ Single entry point - **`/autoprompt [verb] [args]`**, dispatching on the first a
 
 | Form | Effect |
 |---|---|
-| `/autoprompt send {projectDir} [prompt] [shouldStartIDE] [ide]` | Write the next drop for `projectDir`; open its IDE if no live window is there |
-| `/autoprompt open {projectDir} [ide]` | Open the project in its IDE and send NOTHING; a live window there means nothing is launched |
+| `/autoprompt send {projectDir} [prompt] [shouldStartIDE] [ide]` | Write the next drop for `projectDir`; open its IDE on the project every time (an open project is brought to the front) |
+| `/autoprompt open {projectDir} [ide]` | Open the project in its IDE and send NOTHING; a project that is already open is brought to the front |
 | `/autoprompt show [projectDir]` | Report what `send` would do, plus waiting drops; with no arg, the config. Writes nothing |
 | `/autoprompt clear {projectDir}` | Move the project's waiting drops to the Trash (`~/.Trash`; the XDG trash off macOS) |
 | `/autoprompt config [key] [value]` | Show all config, show one key, or set one |
@@ -165,7 +165,7 @@ relay the `refused:` line and stop - do not retry with different arguments unask
    supplies the state (idle / mid-turn / human-driven). For a CCVI build older than `/whoami`
    (its port answers 404), a record counts only if it is under 60 s old AND its pid is running.
 4. Picks the IDE, taking the first of five rungs that hits (the report names the rung):
-   1. **live window** - its own IDE wins and nothing is launched. A given `ide` that differs is
+   1. **live window** - its own IDE wins, and step 7 fronts it. A given `ide` that differs is
       ignored, with a `note: --ide <x> ignored` line.
    2. **`--ide`** - the `ide` you named.
    3. **last used** - the newest `~/.ccvi/agent_state` record for this project whose editor's
@@ -181,11 +181,12 @@ relay the `refused:` line and stop - do not retry with different arguments unask
    `auto_prompt_<N>.md`), which is all it reads, and an envelope prompt to it is refused.
    Drops already waiting under either spelling count toward the next number. Writes are
    no-replace, so two senders never overwrite each other.
-7. Launches the IDE with `open -a "<App>" "<projectDir>"` when no live window is open and
-   `shouldStartIDE` is true. The drop is written first and waits, so there is no race. The
-   launch is idempotent: it is skipped (`not relaunched`) only when this project was launched
-   under 180 s ago (`~/.ccvi/autoprompt_launches.json`), and the drop waits for CCVI to come up.
-   Otherwise `open -a` always runs; on a project that is already open it only fronts the window.
+7. Runs `open -a "<App>" "<projectDir>"` on every send when `shouldStartIDE` is true (Keldon,
+   2026-12-24: open every time; opening is idempotent). The drop is written first and waits,
+   so there is no race. A live window is brought to the front (`fronted`). With no live window
+   the IDE is launched, and that launch is skipped (`not relaunched`) only when this project
+   was launched under 180 s ago (`~/.ccvi/autoprompt_launches.json`), while the drop waits for
+   CCVI to come up.
 
 A busy target (`mid-turn`, or `human-driven` because someone typed in it recently) still gets
 the drop; it queues behind the current turn like a typed prompt, and the report names the
@@ -197,8 +198,8 @@ two windows share the worktree (either may take the drop).
 `send`'s steps 1, 3, 4, and 7 with no prompt: it resolves `projectDir`, finds live windows,
 picks the IDE by the same five rungs, and launches it with the same idempotent guards (`not
 relaunched`). It writes **no drop**, so it skips step 5's drop-capability check: an IDE whose
-CCVI cannot take drops can still be opened. A live window on the project means nothing is
-launched (`ide: <App> (live window) - already open; nothing launched`). The report has the same
+CCVI cannot take drops can still be opened. A live window on the project is brought to the
+front (`ide: <App> (live window) - fronted`). The report has the same
 `window:` and `ide:` lines as `send`. ccvi-idea's sidecar runs it when a page's
 `CCVI.focusWindow({ to })` targets a project with no live window.
 
@@ -229,8 +230,8 @@ When the user runs `/autoprompt` with no arguments (or asks what it can do), rep
 this - no preamble, no postscript:
 
 ```text
-/autoprompt · v0.0.58 - send a prompt to another project's CCVI session:
-• send {projectDir} [prompt] [shouldStartIDE] [ide]  - write the next drop; open the IDE if no live window
+/autoprompt · v0.0.59 - send a prompt to another project's CCVI session:
+• send {projectDir} [prompt] [shouldStartIDE] [ide]  - write the next drop; open the IDE every time
 • open {projectDir} [ide]                            - open the project in its IDE; send nothing
 • show [projectDir]                                  - what send would do + waiting drops (no arg: config)
 • clear {projectDir}                                 - move waiting drops to the Trash

@@ -320,13 +320,17 @@ def main():
         FAKE["ids"] = [ident(lu, editor="as")]
         rc, out = run(home, ["send", lu, "--ide", "idea", "--prompt-stdin"], stdin="hi")
         check("rung/live window beats --ide", rc == 0
-              and "ide: Android Studio (live window) - already open" in out, out)
+              and "ide: Android Studio (live window) - would run: open -a" in out, out)
         check("rung/--ide on a live window adds the ignored note",
               "note: --ide idea ignored; a live Android Studio window takes the drop" in out, out)
         run(home, ["clear", lu])
         rc, out = run(home, ["send", lu, "--ide", "as", "--prompt-stdin"], stdin="hi")
         check("rung/--ide matching the live window adds no note", rc == 0
               and "ignored" not in out, out)
+        run(home, ["clear", lu])
+        rc, out = run(home, ["send", lu, "--no-ide", "--prompt-stdin"], stdin="hi")
+        check("rung/--no-ide on a live window opens nothing", rc == 0
+              and "window: live in" in out and "not launched (--no-ide)" in ide_line(out), out)
         run(home, ["clear", lu])
         FAKE["ids"] = []
         rc, out = run(home, ["send", lu, "--ide", "bogus", "--prompt-stdin"], stdin="hi")
@@ -519,8 +523,8 @@ def main():
               and "not relaunched" in ide_line(out), out)
         FAKE["ids"] = [ident(op, editor="idea")]
         rc, out = run(home, ["open", op])
-        check("open/live window launches nothing", rc == 0 and out.startswith("open -> ")
-              and "window: live in" in out and "already open; nothing launched" in ide_line(out),
+        check("open/live window is fronted", rc == 0 and out.startswith("open -> ")
+              and "window: live in" in out and "would run: open -a" in ide_line(out),
               out)
         FAKE["ids"] = []
         check("open/still no drop", listing(ccvi_dir(op)) == [], listing(ccvi_dir(op)))

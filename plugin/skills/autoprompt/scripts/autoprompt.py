@@ -17,7 +17,7 @@ Contract:
 
   open    = send's IDE half alone: the same project resolution, /whoami sweep, IDE rungs, and
             idempotent launch, but NO drop and no drop-capability check. A live window on the
-            project means nothing is launched. ccvi-idea's sidecar runs it when a page's
+            project is fronted. ccvi-idea's sidecar runs it when a page's
             CCVI.focusWindow targets a project with no live window.
   stdin   = for send: the prompt. --prompt-arg-stdin means "the user's raw prompt argument"
             (classified here as literal text or a .md path); --prompt-stdin means
@@ -31,9 +31,10 @@ Env (tests and the live smoke):
   AUTOPROMPT_FLOORS_JSON=...  replace FLOORS wholesale (JSON of the same shape)
   AUTOPROMPT_PORTS=...        the /whoami ports to sweep: 'none', or ports and FIRST-LAST ranges
 
-Launch is idempotent (launch_ide). One guard runs before `open -a`: a launch of the same
-project under LAUNCH_MEMORY_S ago (~/.ccvi/autoprompt_launches.json) is not repeated. Past that
-window, `open -a` runs whenever no live window answers /whoami.
+Launch is idempotent (launch_ide), and `open -a` runs on EVERY send and open (Keldon,
+2026-12-24: open every time; opening is idempotent). A project with a live window is fronted
+("fronted"), with no guard. With no live window one guard runs first: a launch of the same
+project under LAUNCH_MEMORY_S ago (~/.ccvi/autoprompt_launches.json) is not repeated.
 
 Spike, 2026-11-05, IntelliJ IDEA 2026.2: three `open -a "IntelliJ IDEA" <project>` calls on a
 throwaway git project, two of them within 1.5 s while it was loading and a third once it had
@@ -666,14 +667,17 @@ def launch_env():
     return env
 
 
-def launch_ide(editor_id, project_dir):
-    """-> a report fragment. Idempotent: see the module docstring's launch guards."""
+def launch_ide(editor_id, project_dir, is_live=False):
+    """-> a report fragment. Idempotent: see the module docstring's launch guards. is_live means
+    a CCVI window already answers for the project: `open -a` still runs, to front that window,
+    with no recent-launch guard and no launch record (nothing is starting up)."""
     app = APP.get(editor_id)
     if not app:
         return "no app known for editorId %r - not launched" % editor_id
-    age_s = recent_launch_age_s(project_dir)
-    if age_s is not None:
-        return "launched %ds ago; waiting for CCVI to start - not relaunched" % int(age_s)
+    if not is_live:
+        age_s = recent_launch_age_s(project_dir)
+        if age_s is not None:
+            return "launched %ds ago; waiting for CCVI to start - not relaunched" % int(age_s)
     if os.environ.get("AUTOPROMPT_NO_LAUNCH") == "1":
         return 'would run: open -a "%s" "%s"' % (app, project_dir)
     if sys.platform != "darwin":
@@ -685,6 +689,8 @@ def launch_ide(editor_id, project_dir):
                        env=launch_env())
     if r.returncode != 0:
         return "launch failed: %s" % (r.stderr.strip() or "open exited %d" % r.returncode)
+    if is_live:
+        return "fronted"
     record_launch(editor_id, project_dir)
     return "launched"
 
@@ -791,15 +797,12 @@ def cmd_send(raw_project, should_start_ide, prompt_mode, stdin_text, ide=None):
     app = APP.get(editor_id, editor_id)
     lines = ["autoprompt -> %s" % project_dir,
              "drop: %s (slot %d, %d waiting)" % (dest, slot_no, len(present))]
-    if exact:
-        lines.append("window: live in %s" % window_line(exact[0]))
-        lines.append("ide: %s (%s) - already open" % (app, reason))
+    lines.append("window: live in %s" % window_line(exact[0]) if exact else "window: none open")
+    if should_start_ide:
+        lines.append("ide: %s (%s) - %s"
+                     % (app, reason, launch_ide(editor_id, project_dir, is_live=bool(exact))))
     else:
-        lines.append("window: none open")
-        if should_start_ide:
-            lines.append("ide: %s (%s) - %s" % (app, reason, launch_ide(editor_id, project_dir)))
-        else:
-            lines.append("ide: %s (%s) - not launched (--no-ide)" % (app, reason))
+        lines.append("ide: %s (%s) - not launched (--no-ide)" % (app, reason))
     if siblings and not exact:
         lines.append("note: other worktrees of this repo are open: " + ", ".join(
             "%s (%s)" % (r.get("cwd"), r.get("editorId", "unknown")) for r in siblings))
@@ -818,12 +821,9 @@ def cmd_open(raw_project, ide=None):
     editor_id, reason = choose_ide(project_dir, exact, stale, ide)
     app = APP.get(editor_id, editor_id)
     lines = ["open -> %s" % project_dir]
-    if exact:
-        lines.append("window: live in %s" % window_line(exact[0]))
-        lines.append("ide: %s (%s) - already open; nothing launched" % (app, reason))
-    else:
-        lines.append("window: none open")
-        lines.append("ide: %s (%s) - %s" % (app, reason, launch_ide(editor_id, project_dir)))
+    lines.append("window: live in %s" % window_line(exact[0]) if exact else "window: none open")
+    lines.append("ide: %s (%s) - %s"
+                 % (app, reason, launch_ide(editor_id, project_dir, is_live=bool(exact))))
     if siblings and not exact:
         lines.append("note: other worktrees of this repo are open: " + ", ".join(
             "%s (%s)" % (r.get("cwd"), r.get("editorId", "unknown")) for r in siblings))
