@@ -37,18 +37,24 @@ Notes on single rows:
 ## Common front matter
 
 Three keys mean the same thing in every format that has no owning skill. Today that is
-`.changes.md`.
+`.changes.md`. A fourth, `version`, is optional and means the same thing wherever it appears.
 
 | Key | Meaning |
 |---|---|
 | `kind` | the format: `changes`, and so on. Matches the file name's `.<kind>.md`. |
 | `subject` | what the file is about: a command, a tool, an app, a ticket key. |
 | `updated` | `YYYY-MM-DD` of the last change, set by whatever writes the file, never by hand later. |
+| `version` | optional: the revision of THIS DOCUMENT, a quoted `"MAJOR.MINOR"` starting at `"1.0"`, as `.plan.md` defines it. Never the version of the subject, and never the format's schema version. A format carries it only when something reads it. |
 
 No schema version, author, status, or tags: add a key on the day something reads it.
 
+`version` is carried today by `.plan.md` alone, where `/plans` bumps it on every change of scope
+and the plan editor shows it. `.changes.md` does not carry it: `updated` and the entry headings
+already say what a revision counter would, and a subject's release number belongs in an entry
+heading.
+
 The skill-owned formats do not carry these keys. Each already has a key of its own doing the
-same job, which its skill reads: `name` in a plan, `plan` in a review or verify, `topic` and
+same job, which its skill reads: `name` and `version` in a plan, `plan` in a review or verify, `topic` and
 `exported-at` in a conventions file.
 
 ## Adding a format
