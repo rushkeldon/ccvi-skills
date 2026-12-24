@@ -2,7 +2,7 @@
 name: seedprompt
 description: write•read•show•clear - author, consume, inspect, or clear a one-use AI-to-AI session hand-off ("seed prompt") at <memoryRoot>/seed.prompt.md - the reliable authoring path to the one well-known file the CCVI sidecar auto-injects and deletes. Use when the user asks to write a seed prompt / hand-off for the next session (or after a /compact), to read/consume the pending one into this session, or to show or clear it.
 argument-hint: "[verb]"
-allowed-tools: Read, Write, Bash(printenv:*), Bash(rm:*)
+allowed-tools: Read, Bash(cat:*), Bash(head:*), Bash(printenv:*), Bash(rm:*)
 ---
 
 # seedprompt
@@ -159,7 +159,8 @@ title: "<3-6 words naming what the next session will do>"
    - **`write [body]`** — if `[body]` is given inline, use it verbatim as the body; otherwise
      **compose** the first-person hand-off from the current conversation (the four beats above).
      Write the file with a `title:` directive always, plus any explicitly-requested
-     allowlisted directive. **Overwrite**
+     allowlisted directive, **through the shell, never the Write or Edit tool** (see
+     **Writing the file** below). **Overwrite**
      any existing pending seed — a newer hand-off supersedes an unconsumed older one. **Never delete
      on write** (deletion belongs to whoever consumes, at consume time).
    - **`read`** — if the pending seed exists: print its absolute path and full
@@ -172,6 +173,34 @@ title: "<3-6 words naming what the next session will do>"
      or `none pending` if it wasn't there.
    - **blank / unrecognized verb** — print the **Help output** (no file access).
 3. **Echo** (see below). The echo is the whole response — no preamble.
+
+## Writing the file: the shell, never the Write tool
+
+The seed lives in the auto-memory directory, and Claude Code's **Write and Edit tools rewrite
+the frontmatter of any `.md` they put there** into memory-file shape: `name: ""` on top and
+every key you wrote pushed under a `metadata:` block, beside `node_type`, `originSessionId`,
+and `modified`. The host then finds no `title:`, `session:`, or `modes:` to execute and raises
+a "Prompt file directives" problem card for `name` and `metadata` (probed 2026-12-23: the Write
+tool rewrote a three-key envelope; the same bytes written by the shell were left alone).
+
+So `write` goes through Bash with a quoted heredoc, which the shell passes through byte for
+byte:
+
+```bash
+cat > "<memoryRoot>/<seedFile>" <<'SEED_PROMPT_EOF'
+---
+title: "<3-6 words>"
+---
+<the hand-off body>
+SEED_PROMPT_EOF
+head -5 "<memoryRoot>/<seedFile>"
+```
+
+Keep the delimiter quoted (so `$`, backticks, and backslashes in the body stay literal) and
+pick another delimiter if the body contains that exact line. The `head` is the check: the
+first line is `---` and the second is `title:`. If the second line is `name:`, the file was
+rewritten; write it again through the shell. Never touch a pending seed with Edit either: to
+change one, rewrite the whole file the same way.
 
 ## Echo contract
 
@@ -190,7 +219,7 @@ title: "<3-6 words naming what the next session will do>"
 When the verb is blank or unrecognized, reply with exactly this — no preamble, no postscript:
 
 ```text
-/seedprompt · v0.0.57 — author a one-use AI-to-AI session hand-off (the CCVI sidecar injects it as a turn on the next session then deletes it; if it doesn't fire, point the next session at the file):
+/seedprompt · v0.0.58 — author a one-use AI-to-AI session hand-off (the CCVI sidecar injects it as a turn on the next session then deletes it; if it doesn't fire, point the next session at the file):
 • write [body] — write the pending seed to <memoryRoot>/seed.prompt.md (compose from context if no body given)
 • read         — consume the pending seed: print + adopt it, then delete (one-use)
 • show         — print the pending seed's path + contents (or "none pending")
@@ -201,9 +230,10 @@ The seed is project-level: it lives at <memoryRoot>/seed.prompt.md (beside MEMOR
 
 ## When tools are denied
 
-If `Write` (or the `clear` delete) is denied at runtime, don't fail silently: print the exact intended
+If the shell write (or the `clear` delete) is denied at runtime, don't fail silently: print the exact intended
 file contents + absolute path and ask the user to save it there themselves. Suggest the minimum
-settings change (e.g. allow `Write` under the auto-memory directory). The happy path stays quiet.
+settings change (e.g. allow `Bash(cat:*)`). Do not fall back to the Write tool: it lands a seed
+whose directives the host cannot read. The happy path stays quiet.
 
 ## The mechanism (context — do not re-implement here)
 
